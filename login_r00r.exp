@@ -8,6 +8,7 @@
 #                r00o fix from proc _cmd to proc _cmds
 #                r00p fix proc _login expect -i/timeout/eof
 #                r00q del _pfile_at_sh
+#                r00r add _date_output
 
  if {[info exists ::env(_debug)    ]} { exp_internal 1 }
 
@@ -18,6 +19,12 @@
 
  if {[info exists ::env(_timeout)  ]} {set _timeout $::env(_timeout)
  } else                               {set _timeout 20}
+
+ if {[info exists ::env(_loop)     ]} {set _loop $::env(_loop)
+ } else                               {set _loop 0}
+
+ if {[info exists ::env(_msec)     ]} {set _msec $::env(_msec)
+ } else                               {set _msec 5000}
 
 
  set timeout $_timeout
@@ -92,13 +99,15 @@ proc _cmds {commands} {
     return $_result
 }
 
- set _loop 0
+ set _i 0
 
- while {1} {
-  incr _loop
+ while {0 == $_loop || $_i <$_loop } {
+  incr _i
+  unset -nocomplain _date_output
+
   if {[_login $_host $_user $_login_password $_ssh_options]} {
 
-   send -- "# loop: $_loop\r"
+   send -- "# loop: $_i / $_loop\r"
    expect {
     -re $_prompt_pattern {}
     timeout { _msg "timeout"; return -code error "timeout" }
@@ -108,26 +117,35 @@ proc _cmds {commands} {
    set _result [_cmds {
        "hostname"
        "whoami"
-       "date"
+       "date +%Y/%m/%d\\ %H:%M:%S"
    }]
 
-   set _hostname [lindex $_result 0]
-   set _username [lindex $_result 1]
-   set _date     [lindex $_result 2]
+   set _hostname_output [lindex $_result 0]
+   set _username_output [lindex $_result 1]
+   set _date_output     [lindex $_result 2]
 
    send "exit\r"
    expect eof
 
    _verbose "logout completed"
 
-   _verbose "_hostname is $_hostname ."
-   _verbose "_username is $_username ."
-   _verbose "_date     is $_date ."
+   _verbose "_hostname_output is $_hostname_output ."
+   _verbose "_username_output is $_username_output ."
+   _verbose "_date_output     is $_date_output ."
 
-   } else {
-    _msg "login failed."
-   }
+  } else {
+   _msg "login failed."
+  }
+ if {0 == $_loop || $_i <$_loop } { after $_msec }
+ }
 
- after 5000
+ if {[info exists _date_output]} {
+  if {![regexp {([0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2})} $_date_output _match _date]} {
+   _msg "could not extract date and time"
+   _msg "_date_output is $_date_output ."
+   exit 1
+  } else {
+   _msg "_date is $_date ."
+  }
  }
 
