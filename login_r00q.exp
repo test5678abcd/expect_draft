@@ -6,6 +6,8 @@
 #         28 sat r00m add _login_password/pshow/plain, fix proc name
 #                r00n add proc _verbose
 #                r00o fix from proc _cmd to proc _cmds
+#                r00p fix proc _login expect -i/timeout/eof
+#                r00q del _pfile_at_sh
 
  if {[info exists ::env(_debug)    ]} { exp_internal 1 }
 
@@ -34,13 +36,11 @@
   if {![info exists ::env(_pfile)]} { set    _pfile "./password_r00b.txt.asc"
   } else                            { set    _pfile $::env(_pfile) }
   if {![file exists     $_pfile]  } { _msg "_pfile $_pfile is not found." ; exit 1 }
-  set env(_pfile_at_sh) $_pfile
-  set _login_password [exec bash -o pipefail -c {gpg --quiet --decrypt $_pfile_at_sh | grep -vE '^[[:space:]]*(#|$)' | sed -n '1p'}]
+  set _login_password [exec bash -o pipefail -c {gpg --quiet --decrypt $1 | grep -vE '^[[:space:]]*(#|$)' | sed -n '1p'} bash $_pfile]
  } else {
   if {![info exists ::env(_pfile)]} { set    _pfile "./password_r00b.txt" }
   if {![file exists     $_pfile]  } { _msg "_pfile $_pfile is not found." ; exit 1 }
-  set env(_pfile_at_sh) $_pfile
-  set _login_password [exec bash -o pipefail -c {cat                   $_pfile_at_sh | grep -vE '^[[:space:]]*(#|$)' | sed -n '1p'}]
+  set _login_password [exec bash -o pipefail -c {cat                   $1 | grep -vE '^[[:space:]]*(#|$)' | sed -n '1p'} bash $_pfile]
  }
 
  if {$_pshow  } { _msg     "_login_password is $_login_password ." }
@@ -66,15 +66,14 @@
        send "$password\r"
        exp_continue
      } -re $_prompt_pattern {
-        _verbose "login successful"
-        return 1
+       _verbose "login successful"
+       return 1
      } -re {Permission denied} {
-        _verbose "ERROR: Authentication failed, now send ctrl+c..."
-        send -- "\003"
-        expect eof
-        return 0
-     } timeout { _msg "timeout";return 0
-     } eof     { _msg "eof"    ;return 0
+       _verbose "ERROR: Authentication failed, now send ctrl+c..."
+       send -- "\003"
+       expect -i $spawn_id  eof;close -i $spawn_id;wait -i $spawn_id;return 0
+     } timeout { _msg "timeout";close -i $spawn_id;wait -i $spawn_id;return 0
+     } eof     { _msg "eof"    ;close -i $spawn_id;wait -i $spawn_id;return 0
      } } }
 
 proc _cmds {commands} {
@@ -126,8 +125,7 @@ proc _cmds {commands} {
    _verbose "_date     is $_date ."
 
    } else {
-     send "exit\r"
-     expect eof
+    _msg "login failed."
    }
 
  after 5000
