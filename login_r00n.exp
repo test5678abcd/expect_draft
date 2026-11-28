@@ -4,6 +4,7 @@
 #                         proc _msg
 #                         _script_name/_debug/_nodisplay/_verbose
 #         28 sat r00m add _login_password/pshow/plain, fix proc name
+#                r00n add proc _verbose
 
  if {[info exists ::env(_debug)    ]} { exp_internal 1 }
 
@@ -16,13 +17,14 @@
  set timeout 20
  set _script_name [file tail $argv0]
 
- proc _msg {_text} { global _verbose _script_name ; if {$_verbose} { puts "${_script_name}: $_text" } }
+ proc _msg     {_text} { global _verbose _script_name ;                  puts "${_script_name}: $_text"   }
+ proc _verbose {_text} { global _verbose _script_name ; if {$_verbose} { puts "${_script_name}: $_text" } }
 
  set _host "192.168.179.211"
  set _user "h"
  set _ssh_options { -o UserKnownHostsFile=/dev/null -p 7022 }
 
-
+## or set _login_password "xxx"
  if {![info exists ::env(_plain)]}  {
   if {![info exists ::env(_pfile)]} { set    _pfile "./password_r00b.txt.asc"
   } else                            { set    _pfile $::env(_pfile) }
@@ -31,13 +33,14 @@
   set _login_password [exec bash -o pipefail -c {gpg --quiet --decrypt $_pfile_at_sh | grep -vE '^[[:space:]]*(#|$)' | sed -n '1p'}]
  } else {
   if {![info exists ::env(_pfile)]} { set    _pfile "./password_r00b.txt" }
-  if {![file exists     $_pfile]  } { error "_pfile $_pfile is not found."}
+  if {![file exists     $_pfile]  } { _msg "_pfile $_pfile is not found." ; exit 1 }
   set env(_pfile_at_sh) $_pfile
   set _login_password [exec bash -o pipefail -c {cat                   $_pfile_at_sh | grep -vE '^[[:space:]]*(#|$)' | sed -n '1p'}]
  }
 
- if {$_pshow  } { _msg "_login_password is $_login_password ." }
- if {$_verbose} { _msg "_pfile is $_pfile ."                   }
+ if {$_pshow  } { _msg     "_login_password is $_login_password ." }
+                  _verbose "_pfile is $_pfile ."
+##
 
  # Shell prompt pattern
  set _prompt_pattern {\$ $}
@@ -58,10 +61,10 @@
        send "$password\r"
        exp_continue
      } -re $_prompt_pattern {
-        _msg "login successful"
+        _verbose "login successful"
         return 1
      } -re {Permission denied} {
-        _msg "ERROR: Authentication failed, now send ctrl+c..."
+        _verbose "ERROR: Authentication failed, now send ctrl+c..."
         send -- "\003"
         expect eof
         return 0
@@ -69,7 +72,6 @@
      } eof     { _msg "eof"    ;return 0
      } } }
 
- # Command execution procedure
  proc _cmd {command} {
   global _prompt_pattern
   global spawn_id
@@ -81,7 +83,7 @@
    } eof               { _msg "eof"    ;return 0
    } } }
 
- # Main process
+ # main process
  if {[_login $_host $_user $_login_password $_ssh_options]} {
 
     if {[_cmd "hostname"] &&
@@ -91,7 +93,7 @@
         send "exit\r"
         expect eof
 
-        _msg "logout completed"
+        _verbose "logout completed"
 
     } else {
         send "exit\r"
