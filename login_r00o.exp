@@ -5,6 +5,7 @@
 #                         _script_name/_debug/_nodisplay/_verbose
 #         28 sat r00m add _login_password/pshow/plain, fix proc name
 #                r00n add proc _verbose
+#                r00o fix from proc _cmd to proc _cmds
 
  if {[info exists ::env(_debug)    ]} { exp_internal 1 }
 
@@ -12,9 +13,12 @@
  } else                               { log_user 1     };#          display as is
 
  if {[info exists ::env(_verbose)  ]} {set _verbose 1 } else {set _verbose 0}
- if {[info exists ::env(_pshow)    ]} {set _pshow   1 } else {set _pshow   0}
 
- set timeout 20
+ if {[info exists ::env(_timeout)  ]} {set _timeout $::env(_timeout)
+ } else                               {set _timeout 20}
+
+
+ set timeout $_timeout
  set _script_name [file tail $argv0]
 
  proc _msg     {_text} { global _verbose _script_name ;                  puts "${_script_name}: $_text"   }
@@ -25,6 +29,7 @@
  set _ssh_options { -o UserKnownHostsFile=/dev/null -p 7022 }
 
 ## or set _login_password "xxx"
+ if {[info exists ::env(_pshow)    ]} {set _pshow   1 } else {set _pshow   0}
  if {![info exists ::env(_plain)]}  {
   if {![info exists ::env(_pfile)]} { set    _pfile "./password_r00b.txt.asc"
   } else                            { set    _pfile $::env(_pfile) }
@@ -72,32 +77,59 @@
      } eof     { _msg "eof"    ;return 0
      } } }
 
- proc _cmd {command} {
-  global _prompt_pattern
-  global spawn_id
-  send -i $spawn_id -- "$command\r"
-  expect {
-   -i  $spawn_id
-   -re $_prompt_pattern { return 1
-   } timeout           { _msg "timeout";return 0
-   } eof               { _msg "eof"    ;return 0
-   } } }
+proc _cmds {commands} {
+    global _prompt_pattern spawn_id
+    set _result {}
 
- # main process
- if {[_login $_host $_user $_login_password $_ssh_options]} {
-
-    if {[_cmd "hostname"] &&
-        [_cmd "whoami"] &&
-        [_cmd "date"]} {
-
-        send "exit\r"
-        expect eof
-
-        _verbose "logout completed"
-
-    } else {
-        send "exit\r"
-        expect eof
+    foreach command $commands {
+        send -i $spawn_id -- "$command\r"
+        expect {
+            -i $spawn_id
+            -re $_prompt_pattern { lappend _result $expect_out(buffer) }
+            timeout { _msg "timeout"; return -code error "timeout" }
+            eof     { _msg "eof"    ; return -code error "eof"     }
+        }
     }
+    return $_result
+}
+
+ set _loop 0
+
+ while {1} {
+  incr _loop
+  if {[_login $_host $_user $_login_password $_ssh_options]} {
+
+   send -- "# loop: $_loop\r"
+   expect {
+    -re $_prompt_pattern {}
+    timeout { _msg "timeout"; return -code error "timeout" }
+    eof     { _msg "eof"    ; return -code error "eof"     }
+   }
+
+   set _result [_cmds {
+       "hostname"
+       "whoami"
+       "date"
+   }]
+
+   set _hostname [lindex $_result 0]
+   set _username [lindex $_result 1]
+   set _date     [lindex $_result 2]
+
+   send "exit\r"
+   expect eof
+
+   _verbose "logout completed"
+
+   _verbose "_hostname is $_hostname ."
+   _verbose "_username is $_username ."
+   _verbose "_date     is $_date ."
+
+   } else {
+     send "exit\r"
+     expect eof
+   }
+
+ after 5000
  }
 
