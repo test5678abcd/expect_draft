@@ -35,12 +35,12 @@
  proc _verbose {_text} { global _verbose _script_name ; if {$_verbose} { puts "${_script_name}: $_text" } }
 
  if {[info exists ::env(_lfile)     ]} {set _lfile $::env(_lfile)
- } else                                {set _lfile "[file rootname [info script]].log"}
+ } else                                {set _lfile "[file tail [file rootname [info script]]].log"}
 
  if {![info exists ::env(_overwrite)]} {
  if { [file exists      $_lfile     ]} { _msg "_lfile $_lfile is exists." ; exit 1 }}
 
- if {$_lfile ne ""}                   { _verbose "_lfile is $_lfile ."
+ if {$_lfile ne ""}                   { _msg "_lfile is $_lfile ."
                                        if {[info exists ::env(_add)]} {log_file -a $_lfile
                                      } else                           {log_file    $_lfile}
  } }
@@ -52,7 +52,7 @@
 ## or set _login_password "xxx"
  if {[info exists ::env(_pshow)    ]} {set _pshow   1 } else {set _pshow   0}
  if {![info exists ::env(_plain)]}  {
-  if {![info exists ::env(_pfile)]} { set    _pfile "./password_r00b.txt.asc"
+  if {![info exists ::env(_pfile)]} { set    _pfile [file join [file dirname [info script]] password_r00b.txt.asc]
   } else                            { set    _pfile $::env(_pfile) }
   if {![file exists     $_pfile]  } { _msg "_pfile $_pfile is not found." ; exit 1 }
   set _login_password [exec bash -o pipefail -c {gpg --quiet --decrypt $1 | grep -vE '^[[:space:]]*(#|$)' | sed -n '1p'} bash $_pfile]
@@ -62,8 +62,8 @@
   set _login_password [exec bash -o pipefail -c {cat                   $1 | grep -vE '^[[:space:]]*(#|$)' | sed -n '1p'} bash $_pfile]
  }
 
- if {$_pshow  } { _msg     "_login_password is $_login_password ." }
-                  _verbose "_pfile is $_pfile ."
+ if {$_pshow  } { _msg "_login_password is $_login_password ." }
+                  _msg "_pfile is $_pfile ."
 ##
 
  # Shell prompt pattern
