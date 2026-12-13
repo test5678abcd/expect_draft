@@ -9,11 +9,13 @@
 #                r00p fix proc _login expect -i/timeout/eof
 #                r00q del _pfile_at_sh
 #                r00r add _date_output
+#      12.13     r00t add _lfile
 
  if {[info exists ::env(_debug)    ]} { exp_internal 1 }
 
  if {[info exists ::env(_nodisplay)]} { log_user 0      ;# does not display
  } else                               { log_user 1     };#          display as is
+
 
  if {[info exists ::env(_verbose)  ]} {set _verbose 1 } else {set _verbose 0}
 
@@ -26,12 +28,21 @@
  if {[info exists ::env(_msec)     ]} {set _msec $::env(_msec)
  } else                               {set _msec 5000}
 
-
  set timeout $_timeout
  set _script_name [file tail $argv0]
 
  proc _msg     {_text} { global _verbose _script_name ;                  puts "${_script_name}: $_text"   }
  proc _verbose {_text} { global _verbose _script_name ; if {$_verbose} { puts "${_script_name}: $_text" } }
+
+ if {[info exists ::env(_lfile)     ]} {set _lfile $::env(_lfile)
+ } else                                {set _lfile ./login_r00t.log}
+
+ if {![info exists ::env(_overwrite)]} {
+ if { [file exists      $_lfile     ]} { _msg "_lfile $_lfile is exists." ; exit 1 }}
+
+ if {$_lfile ne ""}                   {if {[info exists ::env(_add)]} {log_file -a $_lfile
+                                     } else                           {log_file    $_lfile}
+ } }
 
  set _host "192.168.179.211"
  set _user "h"
@@ -62,7 +73,8 @@
 
     global _prompt_pattern
     global spawn_id
-    set ::env(TERM) vt100
+   #set ::env(TERM) vt100
+    set ::env(TERM) dumb
     spawn ssh {*}$options $user@$host
 
     expect {
