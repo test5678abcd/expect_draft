@@ -35,12 +35,13 @@
  proc _verbose {_text} { global _verbose _script_name ; if {$_verbose} { puts "${_script_name}: $_text" } }
 
  if {[info exists ::env(_lfile)     ]} {set _lfile $::env(_lfile)
- } else                                {set _lfile ./login_r00t.log}
+ } else                                {set _lfile "[file rootname [info script]].log"}
 
  if {![info exists ::env(_overwrite)]} {
  if { [file exists      $_lfile     ]} { _msg "_lfile $_lfile is exists." ; exit 1 }}
 
- if {$_lfile ne ""}                   {if {[info exists ::env(_add)]} {log_file -a $_lfile
+ if {$_lfile ne ""}                   { _verbose "_lfile is $_lfile ."
+                                       if {[info exists ::env(_add)]} {log_file -a $_lfile
                                      } else                           {log_file    $_lfile}
  } }
 
